@@ -23,19 +23,23 @@ document.addEventListener("DOMContentLoaded", async function () {
     const closeModalBtn2 = document.getElementById('closeModalBtn2');
     const params = geturlParams();
 
-    // paramsにnullが含む場合はURL不正のモーダルウィンドウを表示
-    if (params.includes(null)) {
+    // 必須のURLパラメータがない場合はモーダルウィンドウを表示
+    if (params.some(value => !value)) {
         openModal();
     } else {
-        const [userId, displayName] = [params[0], params[1]];
-        console.log("userID: " + userId + " " + "displayname: " + displayName);
-
+        const [userId, displayName] = params;
         const userAppStatus = await requestAppStatus(userId);
-        console.log("userAppStatus: " + userAppStatus);
+        const destination = geturl(userAppStatus);
 
-        //ステータスに応じたページへリダイレクト
-        const redirectUrl = geturl(userAppStatus) + "?id=" + userId + "&displayname=" + displayName;
-        window.location.href = redirectUrl;
+        if (destination) {
+            const redirectUrl = new URL(destination);
+            redirectUrl.searchParams.set("id", userId);
+            redirectUrl.searchParams.set("displayname", displayName);
+            window.location.href = redirectUrl.href;
+        } else {
+            document.querySelector(".form-container").textContent =
+                "応募状況を確認できませんでした。時間をおいて再度お試しください。";
+        }
     }
 
     // モーダルを開く関数
@@ -75,11 +79,13 @@ async function requestAppStatus(userId) {
         const response = await fetch(gas_Url, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
                 "Content-Type": "application/x-www-form-urlencoded",
             },
             body: JSON.stringify(data)  // データをJSON形式で送信
         });
+        if (!response.ok) {
+            throw new Error("応募状況の取得に失敗しました");
+        }
         // レスポンスをJSONとして処理
         const responseData = await response.json();
 
